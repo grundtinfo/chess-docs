@@ -355,13 +355,13 @@ class ChessUtils:
 
     @staticmethod
     def fetch_player_games(username, months=6):
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ChessDocs/1.0"}
+        headers = {"User-Agent": Config.USER_AGENT}
         Logger.debug_log(f"Récupération des archives Chess.com pour {username} (mois={months})", "INFO")
 
         def request_with_retry(url, retries=5, base_delay=1):
             for attempt in range(retries):
                 try:
-                    response = _HTTP_SESSION.get(url, headers=headers, timeout=10)
+                    response = _HTTP_SESSION.get(url, headers=headers, timeout=10, allow_redirects=True)
                     if response.status_code == 200:
                         return response.json()
                 except Exception as e:
@@ -373,13 +373,21 @@ class ChessUtils:
         
         # 1. Récupération des archives mensuelles classiques
         try:
-            archives_data = request_with_retry(f"https://api.chess.com/pub/player/{username}/games/archives")
+            Logger.debug_log(f"Récupération des archives mensuelles classiques pour {username}", "DEBUG")
+            archives_data = request_with_retry(f"https://api.chess.com/pub/player/{username.lower()}/games/archives")
+            Logger.debug_log(f"Archives trouvées: {archives_data}", "DEBUG")
             if archives_data and "archives" in archives_data:
+                Logger.debug_log(f"Récupération des archives mensuelles classiques pour {username}", "DEBUG")
                 archives = archives_data["archives"][-months:] if months > 0 else archives_data["archives"]
                 for archive_url in archives:
+                    Logger.debug_log(f"Récupération des archives url {archive_url}", "DEBUG")
                     month_data = request_with_retry(archive_url)
                     if month_data and "games" in month_data:
                         games_list.extend(month_data["games"])
+                        Logger.debug_log(f"Parties trouvées dans l'archive {archive_url}: {len(month_data['games'])}", "DEBUG")
+                        Logger.debug_log(f"Total parties accumulées pour {username}: {len(games_list)}", "DEBUG")
+            else:
+                Logger.debug_log(f"Aucune archive trouvée pour {username}", "WARNING")
         except Exception as e:
             Logger.debug_log(f"Erreur lors de la récupération des archives: {e}", "ERROR")
 
@@ -388,21 +396,26 @@ class ChessUtils:
             current_games_data = request_with_retry(f"https://api.chess.com/pub/player/{username}/games")
             if current_games_data and "games" in current_games_data:
                 # S'assure que les instances de bots (souvent tagguées sans date de fin stricte dans l'API unrated) sont capturées
+                Logger.debug_log(f"Récupération des parties courantes pour {username}", "DEBUG")
                 for game_bot in current_games_data["games"]:
                     if "bot" in game_bot.get("url", "").lower() or "engine" in game_bot.get("url", "").lower():
                         # Force l'horodatage si l'API omet le end_time sur les sessions d'entraînement
                         if not game_bot.get("end_time"):
                             game_bot["end_time"] = int(time.time())
                 games_list.extend(current_games_data["games"])
+            else:
+                Logger.debug_log(f"Aucune partie courante trouvée pour {username}", "WARNING")
         except Exception as e:
             Logger.debug_log(f"Erreur lors de la récupération des parties bots: {e}", "ERROR")
 
         # Dédoublonnage basé sur l'URL de la partie (identifiant unique)
         unique_games = {}
+        Logger.debug_log(f"Total parties avant dédoublonnage pour {username}: {len(games_list)}", "DEBUG")
         for g in games_list:
             if "url" in g:
                 unique_games[g["url"]] = g
                 
+        Logger.debug_log(f"Total parties après dédoublonnage pour {username}: {len(unique_games)}", "DEBUG")
         return list(unique_games.values())
 
     @staticmethod

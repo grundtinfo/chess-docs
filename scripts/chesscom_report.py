@@ -871,8 +871,11 @@ def main():
         
         # PASSE 1 : TÉLÉCHARGEMENT ET PRÉ-REMPLISSAGE DE TOUTES LES PARTIES
         for g in raw_games:
+            Logger.debug_log(f"Traitement de la partie : {g.get('url', 'N/A')}", "INFO")
             game_id = g.get("url")
-            if not game_id: continue
+            if not game_id:
+                Logger.debug_log(f"Partie ignorée sans ID: {g.get('url', 'N/A')}", "WARNING")
+                continue
 
             bot_game = is_bot_game(g, args.player)
             pgn_text = g.get("pgn", "")
@@ -880,17 +883,23 @@ def main():
                 Logger.debug_log(f"Partie ignorée sans PGN: {game_id}", "WARNING")
                 continue
             if pgn_text.strip().endswith("*") and not bot_game:
+                Logger.debug_log(f"Partie ignorée incomplète (PGN se termine par '*'): {game_id}", "WARNING")
                 continue
 
             if bot_game and not g.get("end_time"):
                 g["end_time"] = g.get("start_time") or int(time.time())
             
-            if args.game_id and args.game_id not in game_id: continue
-            if args.opponent and args.opponent.lower() not in (side_name(g, "white").lower(), side_name(g, "black").lower()): continue
+            if args.game_id and args.game_id not in game_id:
+                Logger.debug_log(f"Partie ignorée (ID non requis): {game_id}", "WARNING")
+                continue
+            if args.opponent and args.opponent.lower() not in (side_name(g, "white").lower(), side_name(g, "black").lower()): 
+                Logger.debug_log(f"Partie ignorée (adversaire non requis): {game_id}", "INFO")
+                continue
                 
             existing_g = existing_games.get(game_id)
             
             if args.incomplete_only:
+                Logger.debug_log(f"Vérification de l'état incomplet pour la partie : {game_id}", "INFO")
                 if existing_g and ChessUtils.is_game_incomplete(existing_g, require_deep=True):
                     games_to_process.append((g, game_id, existing_g, True))
                 continue

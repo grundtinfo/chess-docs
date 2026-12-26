@@ -16,3 +16,5 @@ class Config:
     COLOR_BG_ALT = colors.HexColor("#253449")
     COLOR_BORDER = colors.HexColor("#475569")
     COLOR_MINT = colors.HexColor("#5eead4")
+    # USER_AGENT personnalisé pour les requêtes HTTP vers l'API Chess.com
+    USER_AGENT = "chesscom-report/1.0 (username: myrealisticid; contact: myrealisticid@email.com)"
